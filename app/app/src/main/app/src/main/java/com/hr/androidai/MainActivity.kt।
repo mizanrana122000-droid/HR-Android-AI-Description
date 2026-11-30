@@ -1,0 +1,158 @@
+
+package com.hr.androidai
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.speech.RecognizerIntent
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.app.ActivityCompat
+import java.util.Locale
+
+class MainActivity : Activity() {
+
+    private lateinit var status: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 48, 32, 32)
+            setBackgroundColor(0xFF101018.toInt())
+        }
+
+        val title = TextView(this).apply {
+            text = "HR ANDROID AI"
+            textSize = 28f
+            setTextColor(0xFFBB86FC.toInt())
+        }
+
+        status = TextView(this).apply {
+            text = "আপনার AI সহকারী প্রস্তুত"
+            textSize = 18f
+            setTextColor(0xFFFFFFFF.toInt())
+            setPadding(0, 30, 0, 30)
+        }
+
+        val voiceButton = Button(this).apply {
+            text = "🎤 কথা বলুন"
+            setOnClickListener { startVoice() }
+        }
+
+        layout.addView(title)
+        layout.addView(status)
+        layout.addView(voiceButton)
+
+        addButton(layout, "YouTube খুলুন") {
+            openApp("com.google.android.youtube")
+        }
+
+        addButton(layout, "WhatsApp খুলুন") {
+            openApp("com.whatsapp")
+        }
+
+        addButton(layout, "Facebook খুলুন") {
+            openApp("com.facebook.katana")
+        }
+
+        addButton(layout, "Google সার্চ") {
+            searchGoogle("বাংলাদেশের খবর")
+        }
+
+        setContentView(layout)
+    }
+
+    private fun addButton(
+        layout: LinearLayout,
+        label: String,
+        action: () -> Unit
+    ) {
+        val button = Button(this)
+        button.text = label
+        button.setOnClickListener { action() }
+        layout.addView(button)
+    }
+
+    private fun startVoice() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+        intent.putExtra(
+            RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+        )
+        intent.putExtra(
+            RecognizerIntent.EXTRA_LANGUAGE,
+            "bn-BD"
+        )
+
+        try {
+            startActivityForResult(intent, 100)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Voice service পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    @Deprecated("Deprecated in Android")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == 100 && resultCode == RESULT_OK) {
+            val words = data?.getStringArrayListExtra(
+                RecognizerIntent.EXTRA_RESULTS
+            )
+            val command = words?.firstOrNull() ?: return
+            status.text = command
+            handleCommand(command)
+        }
+    }
+
+    private fun handleCommand(command: String) {
+        val text = command.lowercase(Locale.ROOT)
+
+        when {
+            "youtube" in text || "ইউটিউব" in text ->
+                openApp("com.google.android.youtube")
+
+            "whatsapp" in text || "হোয়াটসঅ্যাপ" in text ->
+                openApp("com.whatsapp")
+
+            "facebook" in text || "ফেসবুক" in text ->
+                openApp("com.facebook.katana")
+
+            "google" in text || "সার্চ" in text ->
+                searchGoogle(command)
+
+            else ->
+                Toast.makeText(
+                    this,
+                    "কমান্ডটি বুঝতে পারিনি",
+                    Toast.LENGTH_SHORT
+                ).show()
+        }
+    }
+
+    private fun openApp(packageName: String) {
+        val launch = packageManager.getLaunchIntentForPackage(packageName)
+        if (launch != null) {
+            startActivity(launch)
+        } else {
+            Toast.makeText(this, "অ্যাপটি ইনস্টল নেই", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun searchGoogle(query: String) {
+        val url = "https://www.google.com/search?q=" +
+                Uri.encode(query)
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+}
